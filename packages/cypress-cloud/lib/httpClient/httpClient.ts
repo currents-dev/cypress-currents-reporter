@@ -7,6 +7,7 @@ import axios, {
 } from "axios";
 import axiosRetry from "axios-retry";
 import Debug from "debug";
+import { validateHeaderValue } from "http";
 import _ from "lodash";
 import prettyMilliseconds from "pretty-ms";
 import { getCurrentsConfig } from "../config";
@@ -19,7 +20,21 @@ const debug = Debug("currents:api");
 
 const MAX_RETRIES = 3;
 const TIMEOUT_MS = 30 * 1000;
+const RECORD_KEY_HEADER = "x-currents-key";
 let _client: AxiosInstance | null = null;
+
+const isAbsoluteUrl = (url = "") => /^([a-z][a-z\d+\-.]*:)?\/\//i.test(url);
+
+// Sorry Cypress accepts any value as a key, and a request with an invalid
+// header value throws before it is sent.
+const isValidHeaderValue = (value: string) => {
+  try {
+    validateHeaderValue(RECORD_KEY_HEADER, value);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 export async function getClient() {
   if (_client) {
@@ -55,9 +70,20 @@ export async function getClient() {
         "x-ccy-version",
         "x-cypress-run-id",
         "Content-Type",
+        RECORD_KEY_HEADER,
       ]);
       debug("using custom network headers: %o", filteredHeaders);
       Object.assign(headers, filteredHeaders);
+    }
+
+    // Artifact uploads use this client too, with an absolute storage URL. The
+    // storage host must not receive the record key.
+    if (
+      _recordKey &&
+      !isAbsoluteUrl(config.url) &&
+      isValidHeaderValue(_recordKey)
+    ) {
+      headers[RECORD_KEY_HEADER] = _recordKey;
     }
 
     const req = {
@@ -66,7 +92,8 @@ export async function getClient() {
     };
 
     debug("network request: %o", {
-      ..._.pick(req, "method", "url", "headers"),
+      ..._.pick(req, "method", "url"),
+      headers: _.omit(headers, RECORD_KEY_HEADER),
       data: Buffer.isBuffer(req.data) ? "buffer" : req.data,
     });
 
@@ -87,6 +114,11 @@ export async function getClient() {
 let _runId: string | undefined = undefined;
 export const setRunId = (runId: string) => {
   _runId = runId;
+};
+
+let _recordKey: string | undefined = undefined;
+export const setRecordKey = (recordKey: string) => {
+  _recordKey = recordKey;
 };
 
 let _cypressVersion: string | undefined = undefined;

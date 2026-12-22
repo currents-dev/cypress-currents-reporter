@@ -18,7 +18,7 @@ import { runBareCypress } from "./cypress";
 import { activateDebug } from "./debug";
 import { isCurrents } from "./env";
 import { getGitInfo } from "./git";
-import { setAPIBaseUrl, setRunId } from "./httpClient";
+import { setAPIBaseUrl, setRecordKey, setRunId } from "./httpClient";
 import { bold, dim, divider, info, spacer, title, warn, yellow } from "./log";
 import { getPlatform } from "./platform";
 import { pubsub } from "./pubsub";
@@ -50,6 +50,7 @@ export async function run(params: CurrentsRunParameters = {}) {
 
   const validatedParams = await validateParams(params);
   setAPIBaseUrl(validatedParams.cloudServiceUrl);
+  setRecordKey(validatedParams.recordKey);
 
   if (!isCurrents()) {
     console.log(getLegalNotice());
