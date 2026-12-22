@@ -7,6 +7,7 @@ import axios, {
 } from "axios";
 import axiosRetry from "axios-retry";
 import Debug from "debug";
+import { validateHeaderValue } from "http";
 import _ from "lodash";
 import prettyMilliseconds from "pretty-ms";
 import { getCurrentsConfig } from "../config";
@@ -23,6 +24,17 @@ const RECORD_KEY_HEADER = "x-currents-key";
 let _client: AxiosInstance | null = null;
 
 const isAbsoluteUrl = (url = "") => /^([a-z][a-z\d+\-.]*:)?\/\//i.test(url);
+
+// Sorry Cypress accepts any value as a key, and a request with an invalid
+// header value throws before it is sent.
+const isValidHeaderValue = (value: string) => {
+  try {
+    validateHeaderValue(RECORD_KEY_HEADER, value);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 export async function getClient() {
   if (_client) {
@@ -66,7 +78,11 @@ export async function getClient() {
 
     // Artifact uploads use this client too, with an absolute storage URL. The
     // storage host must not receive the record key.
-    if (_recordKey && !isAbsoluteUrl(config.url)) {
+    if (
+      _recordKey &&
+      !isAbsoluteUrl(config.url) &&
+      isValidHeaderValue(_recordKey)
+    ) {
       headers[RECORD_KEY_HEADER] = _recordKey;
     }
 

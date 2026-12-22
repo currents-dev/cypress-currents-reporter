@@ -104,6 +104,19 @@ describe("HTTP Client record key", () => {
     ]);
   });
 
+  it.each(["ключ", "record-key\n"])(
+    "sends the request without the header when the key is %j",
+    async (recordKey) => {
+      setRecordKey(recordKey);
+      const captured = captureHeaders(API_URL, "GET", "/");
+
+      await makeRequest({ method: "GET", url: "/" });
+
+      expect(captured).toHaveLength(1);
+      expect(captured[0]).not.toHaveProperty("x-currents-key");
+    },
+  );
+
   it("does not send the record key with artifact uploads", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "record-key-"));
     const file = path.join(dir, "screenshot.png");
